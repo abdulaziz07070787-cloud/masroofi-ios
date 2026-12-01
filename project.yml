@@ -1,0 +1,96 @@
+name: Masroofi
+options:
+  bundleIdPrefix: io.github.abdulaziz07070787-cloud
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: ar
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targets:
+  Masroofi:
+    type: application
+    platform: iOS
+    sources:
+      - path: Masroofi
+      - path: Shared
+      - path: Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abdulaziz07070787-cloud.masroofi
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: مصروفي
+    info:
+      path: Masroofi/Info.plist
+      properties:
+        CFBundleDisplayName: مصروفي
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSUserActivityTypes: []
+        CFBundleURLTypes:
+          - CFBundleURLName: masroofi
+            CFBundleURLSchemes: [masroofi]
+    entitlements:
+      path: Masroofi/Masroofi.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.io.github.abdulaziz07070787-cloud.masroofi
+    dependencies:
+      - target: MasroofiWidgets
+        embed: true
+
+  MasroofiWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MasroofiWidgets
+      - path: Shared
+      - path: Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abdulaziz07070787-cloud.masroofi.widgets
+    info:
+      path: MasroofiWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: مصروفي
+        CFBundleDevelopmentRegion: ar
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: MasroofiWidgets/MasroofiWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.io.github.abdulaziz07070787-cloud.masroofi
+
+  MasroofiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MasroofiTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abdulaziz07070787-cloud.masroofi.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Masroofi
+
+schemes:
+  Masroofi:
+    build:
+      targets:
+        Masroofi: all
+        MasroofiTests: [test]
+    test:
+      targets: [MasroofiTests]

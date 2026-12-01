@@ -1,0 +1,78 @@
+name: iOS build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # صورة GitHub اللي فيها Xcode 27 و iOS 27 SDK
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Pick an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          best=None
+          for rt,devs in d.items():
+              if "iOS" not in rt: continue
+              ver=tuple(int(x) for x in rt.split("iOS-")[-1].split("-"))
+              for dev in devs:
+                  if dev["name"].startswith("iPhone") and "Pro" in dev["name"] and "Max" not in dev["name"]:
+                      if best is None or ver>best[0]: best=(ver,dev["udid"],dev["name"])
+          print(best[1]); print(best, file=sys.stderr)')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project Masroofi.xcodeproj -scheme Masroofi -destination "id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO -resultBundlePath TestResults 2>&1 | tail -80
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild build -project Masroofi.xcodeproj -scheme Masroofi -destination "id=$UDID" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tail -30
+
+      - name: Screenshots
+        run: |
+          APP=$(find build/Build/Products -name "Masroofi.app" -maxdepth 3 | head -1)
+          BID=io.github.abdulaziz07070787-cloud.masroofi
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          shot () {
+            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+            xcrun simctl launch "$UDID" "$BID" -AppleLanguages "(ar)" -AppleLocale ar_QA $2
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "shots/$1.png"
+          }
+          shot 1-home "-demo -tab 0"
+          shot 2-spending "-demo -tab 1"
+          shot 3-goals "-demo -tab 2"
+          shot 4-report "-demo -tab 3"
+          shot 5-widgets "-demo -gallery"
+          xcrun simctl ui "$UDID" appearance dark
+          shot 6-home-dark "-demo -tab 0"
+          shot 7-onboarding "-reset"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
