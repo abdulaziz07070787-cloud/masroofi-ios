@@ -3,11 +3,15 @@ name: iOS build
 on:
   push:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label"
+        default: macos-latest
 
 jobs:
   build:
     # macos-latest، ونختار أحدث Xcode موجود (27 إذا موجود)
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -15,7 +19,7 @@ jobs:
       - name: Tools
         run: |
           ls -d /Applications/Xcode*.app || true
-          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          X=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
           if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
           xcodebuild -version
           brew install xcodegen
