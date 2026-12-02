@@ -6,14 +6,17 @@ on:
 
 jobs:
   build:
-    # صورة GitHub اللي فيها Xcode 27 و iOS 27 SDK
-    runs-on: xcode-27
+    # macos-latest، ونختار أحدث Xcode موجود (27 إذا موجود)
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - name: Tools
         run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
           xcodebuild -version
           brew install xcodegen
 
