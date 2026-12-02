@@ -76,62 +76,99 @@ struct GoalSheet: View {
     @State private var put: (Bool)? = nil
     @State private var confirmDelete = false
 
+    private var putBinding: Binding<IdBox?> {
+        Binding(get: { put.map { IdBox(id: $0 ? "take" : "put") } },
+                set: { box in put = box.map { $0.id == "take" } })
+    }
+
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("اسم الهدف، مثلًا: آيفون جديد", text: $name).font(Theme.body(16)).padding(12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
+            TextField("كم تبي توفّر؟ (ر.ق)", text: $target).keyboardType(.decimalPad).font(Theme.body(16)).padding(12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
+            symbolGrid
+        }
+    }
+
+    private var symbolGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 10) {
+            ForEach(Categories.goalSymbols, id: \.self) { s in
+                let on = symbol == s
+                Button { symbol = s } label: {
+                    Image(systemName: s).font(.system(size: 18)).frame(width: 48, height: 44)
+                        .foregroundStyle(on ? Theme.onNavy : Theme.ink)
+                        .background(on ? Theme.navy : Theme.card, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func save() {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { error = "اكتب اسم الهدف."; return }
+        guard let t = target.asAmount, t > 0 else { error = "اكتب المبلغ."; return }
+        let n = name, sym = symbol, existing = goal
+        store.update { d in
+            if let g = existing, let i = d.goals.firstIndex(where: { $0.id == g.id }) {
+                d.goals[i].name = n; d.goals[i].target = t; d.goals[i].symbol = sym
+            } else {
+                d.goals.append(Goal(name: n, target: t, symbol: sym))
+            }
+        }
+        dismiss()
+    }
+
+    @ViewBuilder private var existingActions: some View {
+        if let g = goal {
+            HStack {
+                Button("+ حط فيه فلوس") { put = false }.buttonStyle(.bordered)
+                Button("سحبت منه") { put = true }.buttonStyle(.bordered)
+            }
+            .font(Theme.body(14, .semibold)).frame(maxWidth: .infinity)
+            Button("حذف الهدف", role: .destructive) { confirmDelete = true }
+                .frame(maxWidth: .infinity)
+                .confirmationDialog("تحذف الهدف؟ المبلغ اللي فيه يرجع للباقي.", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button("حذف", role: .destructive) { delete(g) }
+                }
+        }
+    }
+
+    private func delete(_ g: Goal) {
+        store.update { d in
+            d.saves.removeAll { $0.goalId == g.id }
+            d.goals.removeAll { $0.id == g.id }
+        }
+        dismiss()
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    TextField("اسم الهدف، مثلًا: آيفون جديد", text: $name).font(Theme.body(16)).padding(12)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
-                    TextField("كم تبي توفّر؟ (ر.ق)", text: $target).keyboardType(.decimalPad).font(Theme.body(16)).padding(12)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 10) {
-                        ForEach(Categories.goalSymbols, id: \.self) { s in
-                            Button { symbol = s } label: {
-                                Image(systemName: s).font(.system(size: 18)).frame(width: 48, height: 44)
-                                    .foregroundStyle(symbol == s ? Theme.onNavy : Theme.ink)
-                                    .background(symbol == s ? Theme.navy : Theme.card, in: RoundedRectangle(cornerRadius: 12))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    fields
                     if !error.isEmpty { Text(error).font(Theme.body(13)).foregroundStyle(Theme.red) }
-                    PrimaryButton(title: goal == nil ? "سوّ الهدف" : "حفظ") {
-                        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { error = "اكتب اسم الهدف."; return }
-                        guard let t = target.asAmount, t > 0 else { error = "اكتب المبلغ."; return }
-                        store.update { d in
-                            if let g = goal, let i = d.goals.firstIndex(where: { $0.id == g.id }) {
-                                d.goals[i].name = name; d.goals[i].target = t; d.goals[i].symbol = symbol
-                            } else { d.goals.append(Goal(name: name, target: t, symbol: symbol)) }
-                        }
-                        dismiss()
-                    }
-                    if let g = goal {
-                        HStack {
-                            Button("+ حط فيه فلوس") { put = false }.buttonStyle(.bordered)
-                            Button("سحبت منه") { put = true }.buttonStyle(.bordered)
-                        }
-                        .font(Theme.body(14, .semibold)).frame(maxWidth: .infinity)
-                        Button("حذف الهدف", role: .destructive) { confirmDelete = true }.frame(maxWidth: .infinity)
-                            .confirmationDialog("تحذف الهدف؟ المبلغ اللي فيه يرجع للباقي.", isPresented: $confirmDelete, titleVisibility: .visible) {
-                                Button("حذف", role: .destructive) {
-                                    store.update { d in d.saves.removeAll { $0.goalId == g.id }; d.goals.removeAll { $0.id == g.id } }
-                                    dismiss()
-                                }
-                            }
-                    }
+                    PrimaryButton(title: goal == nil ? "سوّ الهدف" : "حفظ") { save() }
+                    existingActions
                 }
                 .padding(16)
             }
             .background(Theme.bg)
-            .navigationTitle(goal == nil ? "هدف جديد" : "الهدف").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(goal == nil ? "هدف جديد" : "الهدف")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
-            .onAppear {
-                if let g = goal { name = g.name; target = Fmt.money(g.target); symbol = g.symbol ?? Categories.symbol(forEmoji: g.emoji) }
-            }
-            .sheet(item: Binding(get: { put.map { IdBox(id: $0 ? "take" : "put") } }, set: { put = $0.map { $0.id == "take" } })) { box in
+            .onAppear(perform: load)
+            .sheet(item: putBinding) { box in
                 if let g = goal { PutSheet(goalId: g.id, take: box.id == "take") }
             }
         }
+    }
+
+    private func load() {
+        guard let g = goal else { return }
+        name = g.name
+        target = Fmt.money(g.target).replacingOccurrences(of: ",", with: "")
+        symbol = g.symbol ?? Categories.symbol(forEmoji: g.emoji)
     }
 }
 
