@@ -75,6 +75,8 @@ jobs:
           }
           shot 1-home "-demo -tab 0"
           shot 2-spending "-demo -tab 1"
+          sleep 10; xcrun simctl io "$UDID" screenshot "shots/2-spending-later.png"
+          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Masroofi"' --style compact 2>/dev/null | grep -iE "fatal|crash|error" | tail -20 > shots/spending-log.txt || true
           shot 3-goals "-demo -tab 2"
           shot 4-report "-demo -tab 3"
           shot 5-widgets "-demo -gallery"
