@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 
 struct GoalsView: View {
     @Environment(Store.self) private var store
@@ -201,25 +200,33 @@ struct ReportView: View {
                         if cats.isEmpty {
                             Text("التقرير يبان أول ما تصرف.").font(Theme.body(14)).foregroundStyle(Theme.muted).padding(.vertical, 20)
                         } else {
-                            Chart(cats, id: \.id) { c in
-                                BarMark(x: .value("المبلغ", c.total), y: .value("التصنيف", Categories.byId(c.id).name))
-                                    .foregroundStyle(c.id == top ? Theme.navy : Theme.line)
-                                    .cornerRadius(6)
-                                    .annotation(position: .trailing) {
-                                        HStack(spacing: 4) {
-                                            if c.id == top {
-                                                Text("الأعلى").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.onNavy)
-                                                    .padding(.horizontal, 6).padding(.vertical, 2).background(Theme.navy, in: Capsule())
-                                            }
-                                            Text(Fmt.money(c.total.rounded())).font(.system(size: 10, weight: .semibold))
-                                                .foregroundStyle(c.id == top ? Theme.gold : Theme.muted)
+                            // أعمدة مرسومة بـ SwiftUI: الاسم يمين، العمود، والمبلغ (أوضح بالعربي من محاور Charts)
+                            VStack(spacing: 10) {
+                                ForEach(cats, id: \.id) { c in
+                                    let k = Categories.byId(c.id)
+                                    let isTop = c.id == top
+                                    HStack(spacing: 10) {
+                                        Image(systemName: k.symbol).font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(isTop ? Theme.gold : k.color).frame(width: 18)
+                                        Text(k.name).font(Theme.body(13, isTop ? .bold : .medium)).foregroundStyle(Theme.ink)
+                                            .frame(width: 78, alignment: .leading).lineLimit(1)
+                                        GeometryReader { g in
+                                            Capsule().fill(isTop ? Theme.navy : Theme.line)
+                                                .frame(width: max(6, g.size.width * c.total / max(1, cats[0].total)))
                                         }
+                                        .frame(height: 12)
+                                        Text(Fmt.ltr(Fmt.money(c.total.rounded()))).font(Theme.body(12, .semibold))
+                                            .foregroundStyle(isTop ? Theme.gold : Theme.muted).frame(width: 52, alignment: .trailing)
                                     }
+                                    .accessibilityElement(children: .combine)
+                                }
+                                if let t = top {
+                                    Label("الأعلى هالشهر: \(Categories.byId(t).name)", systemImage: "crown.fill")
+                                        .font(Theme.body(12, .semibold)).foregroundStyle(Theme.gold)
+                                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+                                }
                             }
-                            .chartXAxis(.hidden)
-                            .chartXScale(domain: 0...(cats.first!.total * 1.45))
-                            .frame(height: CGFloat(cats.count) * 38 + 10)
-                            .accessibilityLabel("صرفك حسب التصنيف")
+                            .padding(.top, 4)
                         }
                     }
                 }
@@ -244,16 +251,6 @@ struct ReportView: View {
                                 .font(Theme.body(14, .bold)).foregroundStyle(Theme.red)
                         }
                     }
-                }
-                ForEach(cats, id: \.id) { c in
-                    let k = Categories.byId(c.id)
-                    HStack {
-                        CategoryIcon(cat: k, size: 34)
-                        Text(k.name).font(Theme.body(14, .medium))
-                        Spacer()
-                        Text("\(Fmt.ltr(Fmt.money(c.total))) ر.ق").font(Theme.body(14, .semibold)).monospacedDigit()
-                    }
-                    .padding(.horizontal, 4)
                 }
                 if !s.foreign.isEmpty {
                     Text("فيه \(s.foreign.count) عملية بعملة ثانية ما انحسبت. افتحها وحط مبلغها بالريال.")
