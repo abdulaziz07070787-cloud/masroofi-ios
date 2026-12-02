@@ -15,14 +15,13 @@ struct TxListView: View {
         ZStack(alignment: .bottomTrailing) {
             List {
                 Section {
-                    Text("من \(Fmt.shortDate(s.period.start)) لين الراتب الجاي").font(Theme.body(13, .semibold)).foregroundStyle(Theme.gold)
-                        .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-                }
-                Section {
                     Button { showPaste = true } label: {
                         Label("الصق رسالة البنك", systemImage: "doc.on.clipboard")
                             .font(Theme.body(15, .semibold)).foregroundStyle(Theme.navy)
                     }
+                } header: {
+                    Text("من \(Fmt.shortDate(s.period.start)) لين الراتب الجاي")
+                        .font(Theme.body(13, .semibold)).foregroundStyle(Theme.gold)
                 }
                 if !search.isEmpty {
                     let total = filtered.filter { $0.kind == .out && $0.currency == "QAR" }.reduce(0) { $0 + $1.amount }
