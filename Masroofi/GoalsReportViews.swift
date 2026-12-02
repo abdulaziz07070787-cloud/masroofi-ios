@@ -210,7 +210,7 @@ struct ReportView: View {
                                             .frame(width: 78, alignment: .leading).lineLimit(1)
                                         GeometryReader { g in
                                             Capsule().fill(isTop ? Theme.navy : Theme.line)
-                                                .frame(width: max(6, g.size.width * c.total / max(1, cats[0].total)))
+                                                .frame(width: max(6, g.size.width * CGFloat(c.total / max(1, cats[0].total))))
                                         }
                                         .frame(height: 12)
                                         Text(Fmt.ltr(Fmt.money(c.total.rounded()))).font(Theme.body(12, .semibold))

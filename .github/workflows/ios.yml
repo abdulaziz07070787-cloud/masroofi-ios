@@ -50,7 +50,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test -project Masroofi.xcodeproj -scheme Masroofi -destination "id=$UDID" \
-            CODE_SIGNING_ALLOWED=NO -resultBundlePath TestResults 2>&1 | tail -80
+            CODE_SIGNING_ALLOWED=NO -resultBundlePath TestResults 2>&1 | tee test.log | tail -60 || { grep -n " error: " test.log | head -40; exit 1; }
 
       - name: Build for simulator
         run: |
