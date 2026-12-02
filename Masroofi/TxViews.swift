@@ -15,6 +15,10 @@ struct TxListView: View {
         ZStack(alignment: .bottomTrailing) {
             List {
                 Section {
+                    Text("من \(Fmt.shortDate(s.period.start)) لين الراتب الجاي").font(Theme.body(13, .semibold)).foregroundStyle(Theme.gold)
+                        .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                }
+                Section {
                     Button { showPaste = true } label: {
                         Label("الصق رسالة البنك", systemImage: "doc.on.clipboard")
                             .font(Theme.body(15, .semibold)).foregroundStyle(Theme.navy)
@@ -46,11 +50,6 @@ struct TxListView: View {
             AddFab()
         }
         .navigationTitle("الصرف")
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Text("من \(Fmt.shortDate(s.period.start))").font(Theme.body(12, .semibold)).foregroundStyle(Theme.gold)
-            }
-        }
         .sheet(isPresented: $showPaste) { PasteSheet() }
         .sheet(item: Binding(get: { detail.map { IdBox(id: $0) } }, set: { detail = $0?.id })) { TxDetailSheet(txId: $0.id) }
     }

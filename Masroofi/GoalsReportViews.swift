@@ -10,6 +10,10 @@ struct GoalsView: View {
         let goals = store.data.goals
         ScrollView {
             VStack(spacing: 12) {
+                Text("المجموع \(Fmt.ltr(Fmt.money(goals.reduce(0) { $0 + $1.saved }))) ر.ق")
+                    .font(Theme.body(13, .semibold)).foregroundStyle(Theme.gold)
+                    .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.goldSoft, in: Capsule())
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if goals.isEmpty {
                     CardBox {
                         Text("ما عندك هدف للحين.\nسوّ هدف (جوال، سفرة، احتياطي) وحط فيه أول مبلغ.")
@@ -32,12 +36,6 @@ struct GoalsView: View {
         }
         .background(Theme.bg)
         .navigationTitle("التوفير")
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Text("المجموع \(Fmt.ltr(Fmt.money(goals.reduce(0) { $0 + $1.saved }))) ر.ق")
-                    .font(Theme.body(12, .semibold)).foregroundStyle(Theme.gold)
-            }
-        }
         .sheet(isPresented: $newGoal) { GoalSheet(goal: nil) }
         .sheet(item: $editing) { GoalSheet(goal: $0) }
         .sheet(item: $putInto) { PutSheet(goalId: $0.id, take: false) }
