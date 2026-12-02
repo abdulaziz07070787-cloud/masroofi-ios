@@ -26,6 +26,9 @@ struct MasroofiApp: App {
                 .onOpenURL { url in handle(url) }
                 .onChange(of: phase) { _, p in if p == .active { store.reload() } }
                 .task {
+                    // في صور المعاينة ما نطلب الإذن عشان النافذة ما تغطي الشاشة
+                    let args = ProcessInfo.processInfo.arguments
+                    guard !args.contains("-demo"), !args.contains("-reset") else { return }
                     _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge])
                 }
         }
