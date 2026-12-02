@@ -84,7 +84,7 @@ enum Logic {
 
     static func topMerchant(_ txs: [Tx]) -> (name: String, total: Double, count: Int)? {
         var m: [String: (String, Double, Int)] = [:]
-        for t in txs where t.kind == .out && !t.merchant.isEmpty && t.currency == "QAR" {
+        for t in txs where t.kind == .out && !t.merchant.isEmpty && t.currency == "QAR" && t.cat != "cash" {
             let k = normMerchant(t.merchant)
             let cur = m[k] ?? (t.merchant, 0, 0)
             m[k] = (cur.0, cur.1 + t.amount, cur.2 + 1)

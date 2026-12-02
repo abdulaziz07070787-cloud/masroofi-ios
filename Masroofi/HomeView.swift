@@ -46,9 +46,13 @@ struct HomeView: View {
 
     var body: some View {
         let s = store.summary
-        ZStack(alignment: .bottomLeading) {
+        ZStack(alignment: .bottomTrailing) {
             ScrollView {
                 VStack(spacing: 12) {
+                    Text("باقي \(Fmt.days(s.period.daysLeft)) على الراتب")
+                        .font(Theme.body(13, .semibold)).foregroundStyle(Theme.gold)
+                        .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.goldSoft, in: Capsule())
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     hero(s)
                     todayCard(s)
                     if s.canToday < 0 && s.remaining >= 0 {
@@ -87,20 +91,15 @@ struct HomeView: View {
                     }
                 }
                 .padding(16)
-                .padding(.bottom, 70)
+                .padding(.bottom, 90)
             }
             .background(Theme.bg)
             AddFab()
         }
         .navigationTitle("هلا")
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Text("باقي \(Fmt.days(s.period.daysLeft)) على الراتب")
-                    .font(Theme.body(12, .semibold)).foregroundStyle(Theme.gold)
-                    .padding(.horizontal, 10).padding(.vertical, 5).background(Theme.goldSoft, in: Capsule())
-            }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
+                Button { showSettings = true } label: { Image(systemName: "gearshape.fill").foregroundStyle(Theme.ink) }
                     .accessibilityLabel("الإعدادات")
             }
         }
@@ -157,6 +156,7 @@ struct AddFab: View {
                 .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
         }
         .accessibilityLabel("أضف صرف")
-        .padding(18)
+        .padding(.horizontal, 18)
+        .padding(.bottom, 12)
     }
 }

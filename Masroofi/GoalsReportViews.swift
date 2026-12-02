@@ -202,11 +202,11 @@ struct ReportView: View {
                             Text("التقرير يبان أول ما تصرف.").font(Theme.body(14)).foregroundStyle(Theme.muted).padding(.vertical, 20)
                         } else {
                             Chart(cats, id: \.id) { c in
-                                BarMark(x: .value("التصنيف", Categories.byId(c.id).name), y: .value("المبلغ", c.total))
+                                BarMark(x: .value("المبلغ", c.total), y: .value("التصنيف", Categories.byId(c.id).name))
                                     .foregroundStyle(c.id == top ? Theme.navy : Theme.line)
                                     .cornerRadius(6)
-                                    .annotation(position: .top) {
-                                        VStack(spacing: 2) {
+                                    .annotation(position: .trailing) {
+                                        HStack(spacing: 4) {
                                             if c.id == top {
                                                 Text("الأعلى").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.onNavy)
                                                     .padding(.horizontal, 6).padding(.vertical, 2).background(Theme.navy, in: Capsule())
@@ -216,8 +216,9 @@ struct ReportView: View {
                                         }
                                     }
                             }
-                            .chartYAxis(.hidden)
-                            .frame(height: 220)
+                            .chartXAxis(.hidden)
+                            .chartXScale(domain: 0...(cats.first!.total * 1.45))
+                            .frame(height: CGFloat(cats.count) * 38 + 10)
                             .accessibilityLabel("صرفك حسب التصنيف")
                         }
                     }

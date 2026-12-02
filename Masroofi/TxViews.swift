@@ -12,7 +12,7 @@ struct TxListView: View {
             $0.merchant.localizedCaseInsensitiveContains(search) || Categories.byId($0.cat).name.contains(search)
         }
         let groups = Dictionary(grouping: filtered) { Logic.cal.startOfDay(for: $0.date) }.sorted { $0.key > $1.key }
-        ZStack(alignment: .bottomLeading) {
+        ZStack(alignment: .bottomTrailing) {
             List {
                 Section {
                     Button { showPaste = true } label: {
