@@ -31,7 +31,7 @@ struct OnboardingView: View {
                     store.update { $0.settings = Settings(income: v, payday: payday) }
                     store.showGuide = true
                 }
-                Label("بياناتك تنحفظ في جوالك بس، وما تطلع لأي مكان.", systemImage: "lock.fill")
+                Label("صرفك وحساباتك تنحفظ في جوالك بس، وما تطلع لأي مكان.", systemImage: "lock.fill")
                     .font(Theme.body(13)).foregroundStyle(Theme.muted)
             }
             .padding(20)

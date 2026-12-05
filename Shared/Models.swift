@@ -93,6 +93,7 @@ struct Prefs: Codable, Equatable {
     var lastAutoSavePeriod: String? = nil
     var dailyGive: Double = 0             // الصدقة اليومية (٠ = طافي)
     var weeklySummary = true
+    var adsRemoved = false                // بعدين: اشتراك يشيل الإعلانات
     var lastBudgetAlerts: [String: Int] = [:]   // التصنيف → آخر نسبة نبهنا عليها (٨٠ أو ١٠٠) في الفترة
     var budgetAlertPeriod: String? = nil
 
@@ -106,6 +107,7 @@ struct Prefs: Codable, Equatable {
         lastAutoSavePeriod = try c.decodeIfPresent(String.self, forKey: .lastAutoSavePeriod)
         dailyGive = try c.decodeIfPresent(Double.self, forKey: .dailyGive) ?? 0
         weeklySummary = try c.decodeIfPresent(Bool.self, forKey: .weeklySummary) ?? true
+        adsRemoved = try c.decodeIfPresent(Bool.self, forKey: .adsRemoved) ?? false
         lastBudgetAlerts = try c.decodeIfPresent([String: Int].self, forKey: .lastBudgetAlerts) ?? [:]
         budgetAlertPeriod = try c.decodeIfPresent(String.self, forKey: .budgetAlertPeriod)
     }

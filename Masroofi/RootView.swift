@@ -17,11 +17,14 @@ struct RootView: View {
             } else if !store.isSetUp {
                 OnboardingView()
             } else {
+                VStack(spacing: 0) {
                 TabView(selection: $tab) {
                     Tab("الرئيسية", systemImage: "house.fill", value: 0) { NavigationStack { HomeView() } }
                     Tab("الصرف", systemImage: "list.bullet", value: 1) { NavigationStack { TxListView() } }
                     Tab("التوفير", systemImage: "target", value: 2) { NavigationStack { GoalsView() } }
                     Tab("التقرير", systemImage: "chart.bar.fill", value: 3) { NavigationStack { ReportView() } }
+                }
+                if !store.data.prefs.adsRemoved { AdBanner() }
                 }
             }
         }

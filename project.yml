@@ -6,6 +6,11 @@ options:
   developmentLanguage: ar
   createIntermediateGroups: true
 
+packages:
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    from: 12.0.0
+
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -38,6 +43,11 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSFaceIDUsageDescription: نستخدم Face ID عشان نقفل مصروفي عن غيرك.
+        # إعلانات Google: معرّفات تجريبية لين يجهز حساب AdMob
+        GADApplicationIdentifier: ca-app-pub-3940256099942544~1458002511
+        MasroofiBannerUnit: ca-app-pub-3940256099942544/2435281174
+        SKAdNetworkItems:
+          - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
         NSUserActivityTypes: []
         CFBundleURLTypes:
           - CFBundleURLName: masroofi
@@ -50,6 +60,7 @@ targets:
     dependencies:
       - target: MasroofiWidgets
         embed: true
+      - package: GoogleMobileAds
 
   MasroofiWidgets:
     type: app-extension

@@ -73,6 +73,12 @@ struct SettingsView: View {
                     Label("تقدر تسأل سيري: «كم باقي لي في مصروفي».", systemImage: "waveform")
                 } header: { Text("التسجيل التلقائي") }
 
+                Section {
+                    Link(destination: URL(string: "https://abdulaziz07070787-cloud.github.io/masroofi/privacy.html")!) {
+                        Label("سياسة الخصوصية", systemImage: "hand.raised.fill")
+                    }
+                }
+
                 Section("نسخة احتياطية") {
                     Button { importing = true } label: { Label("ضيف من نسخة (من تطبيق الويب أو نسخة قديمة)", systemImage: "square.and.arrow.down") }
                     if let url = exportURL {

@@ -11,6 +11,7 @@ struct MasroofiApp: App {
 
     init() {
         Theme.registerFonts()
+        Ads.start()
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-demo") { DataFile.save(Store.demoData()) }
         if args.contains("-reset") { DataFile.save(AppData()) }
