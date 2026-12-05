@@ -13,6 +13,9 @@ struct ParsedSMS {
     var merchant: String = ""
     var balance: Double? = nil
     var date: Date = .now
+    var cardHint: String? = nil
+    var accountHint: String? = nil
+    var isCredit = false
 }
 
 enum BankParser {
@@ -51,6 +54,9 @@ enum BankParser {
         r.currency = dict["currency"] as? String ?? "QAR"
         r.merchant = dict["merchant"] as? String ?? ""
         r.balance = (dict["balance"] as? NSNumber)?.doubleValue
+        r.cardHint = dict["cardHint"] as? String
+        r.accountHint = dict["accountHint"] as? String
+        r.isCredit = (dict["isCredit"] as? Bool) ?? false
         if let iso = dict["date"] as? String {
             let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             r.date = f.date(from: iso) ?? now

@@ -29,6 +29,7 @@ struct OnboardingView: View {
                 PrimaryButton(title: "ابدأ") {
                     guard let v = income.asAmount, v > 0 else { error = "اكتب دخلك الشهري."; return }
                     store.update { $0.settings = Settings(income: v, payday: payday) }
+                    store.showGuide = true
                 }
                 Label("بياناتك تنحفظ في جوالك بس، وما تطلع لأي مكان.", systemImage: "lock.fill")
                     .font(Theme.body(13)).foregroundStyle(Theme.muted)
@@ -49,12 +50,14 @@ struct HomeView: View {
         ZStack(alignment: .bottomTrailing) {
             ScrollView {
                 VStack(spacing: 12) {
-                    Text("باقي \(Fmt.days(s.period.daysLeft)) على الراتب")
-                        .font(Theme.body(13, .semibold)).foregroundStyle(Theme.gold)
-                        .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.goldSoft, in: Capsule())
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    hero(s)
-                    todayCard(s)
+                    topChips(s)
+                    CardPicker()
+                    if let c = selected, c.kind == .credit {
+                        CreditCardHero(card: c)
+                    } else {
+                        hero(s)
+                        if selected == nil { todayCard(s) }
+                    }
                     if s.canToday < 0 && s.remaining >= 0 {
                         Label("صرفت اليوم أكثر من حصتك بـ \(Fmt.ltr(Fmt.money(-s.canToday))) ر.ق، فحصة الأيام الجاية بتقل شوي.",
                               systemImage: "exclamationmark.triangle.fill")
@@ -74,6 +77,7 @@ struct HomeView: View {
                             }
                         }
                     }
+                    if selected == nil { CharityCard() }
                     SectionTitle(text: "آخر الصرف")
                     CardBox(padding: 12) {
                         if store.data.tx.isEmpty {
@@ -82,9 +86,10 @@ struct HomeView: View {
                                 .frame(maxWidth: .infinity).padding(.vertical, 18)
                         } else {
                             VStack(spacing: 0) {
-                                ForEach(Array(store.data.tx.prefix(5))) { t in
+                                let recent = Array(store.data.tx.filter { selected == nil || $0.cardId == selected?.id }.prefix(5))
+                                ForEach(recent) { t in
                                     Button { detail = t.id } label: { TxRow(tx: t) }.buttonStyle(.plain)
-                                    if t.id != store.data.tx.prefix(5).last?.id { Divider() }
+                                    if t.id != recent.last?.id { Divider() }
                                 }
                             }
                         }
@@ -98,6 +103,10 @@ struct HomeView: View {
         }
         .navigationTitle("هلا")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { store.showGuide = true } label: { Image(systemName: "bolt.fill").foregroundStyle(Theme.gold) }
+                    .accessibilityLabel("التسجيل التلقائي")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "gearshape.fill").foregroundStyle(Theme.ink) }
                     .accessibilityLabel("الإعدادات")
@@ -105,6 +114,23 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: Binding(get: { detail.map { IdBox(id: $0) } }, set: { detail = $0?.id })) { TxDetailSheet(txId: $0.id) }
+    }
+
+    private var selected: Card? { store.data.cards.first { $0.id == store.selectedCard } }
+
+    private func topChips(_ s: Summary) -> some View {
+        let streak = Logic.noSpendStreak(store.data)
+        return HStack(spacing: 8) {
+            Text("باقي \(Fmt.days(s.period.daysLeft)) على الراتب")
+                .font(Theme.body(13, .semibold)).foregroundStyle(Theme.gold)
+                .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.goldSoft, in: Capsule())
+            if streak >= 1 {
+                Label("\(Fmt.days(streak)) بدون صرف", systemImage: "flame.fill")
+                    .font(Theme.body(13, .semibold)).foregroundStyle(Theme.red)
+                    .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.redSoft, in: Capsule())
+            }
+            Spacer(minLength: 0)
+        }
     }
 
     private func hero(_ s: Summary) -> some View {

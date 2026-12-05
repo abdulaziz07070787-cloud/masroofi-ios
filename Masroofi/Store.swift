@@ -7,6 +7,8 @@ final class Store {
     var data: AppData
     var toast: Toast?
     var showAdd = false
+    var showGuide = false
+    var selectedCard: String? = nil   // nil = كل الحسابات
 
     struct Toast: Identifiable, Equatable {
         let id = UUID()
@@ -16,12 +18,16 @@ final class Store {
 
     init() { data = DataFile.load() }
 
-    var summary: Summary { Logic.summary(data) }
+    var summary: Summary { Logic.summary(data, cardId: selectedCard) }
     var isSetUp: Bool { data.settings.income > 0 }
 
     /// الاختصارات تكتب في الملف وهي بالخلفية؛ نقرأه من جديد لما يرجع التطبيق.
     func reload() {
         data = DataFile.load()
+        var msg: String?
+        if data.prefs.autoSave > 0 { update { msg = Ledger.applyAutoSave(&$0) } }
+        if let msg { show(msg) }
+        Notifier.reschedule(data)
         if UserDefaults(suiteName: DataFile.appGroup)?.bool(forKey: "openAdd") == true {
             UserDefaults(suiteName: DataFile.appGroup)?.set(false, forKey: "openAdd")
             showAdd = true
@@ -33,6 +39,14 @@ final class Store {
         f(&d)
         DataFile.save(d)
         data = d
+        Notifier.reschedule(d)
+    }
+
+    /// بعد أي صرف: تنبيه الميزانية لو عدّى ٨٠٪ أو ١٠٠٪.
+    func checkBudget(_ cat: String) {
+        var alert: String?
+        update { alert = Ledger.budgetAlert(for: cat, in: &$0) }
+        if let alert { show(alert); Notifier.post("تنبيه الميزانية", alert) }
     }
 
     func show(_ text: String, tx: String? = nil) {
@@ -47,6 +61,7 @@ final class Store {
         update { result = Ledger.addSMS(text, src: src, into: &$0) }
         switch result {
         case .added(let t), .merged(let t):
+            if t.kind == .out { checkBudget(t.cat) }
             show("انضاف من رسالة البنك: \(t.merchant.isEmpty ? Categories.byId(t.cat).name : t.merchant) \(Fmt.ltr(Fmt.money(t.amount))) ر.ق", tx: t.id)
         case .duplicate: show("هالرسالة مضافة من قبل")
         case .failed: break
@@ -80,6 +95,14 @@ final class Store {
                    Goal(name: "سفرة الصيف", target: 6000, symbol: "airplane", saved: 900)]
         d.saves = [SaveMove(goalId: d.goals[0].id, amount: 600, date: h(20)), SaveMove(goalId: d.goals[1].id, amount: 350, date: h(40))]
         d.lastBalance = Balance(amount: 12345.67, date: h(1.5))
+        d.cards = [Card(name: "الحساب الجاري", kind: .debit, last: "1"),
+                   Card(name: "فيزا الائتمانية", kind: .credit, last: "23", limit: 10000, dueDay: 15)]
+        for i in d.tx.indices { d.tx[i].cardId = d.tx[i].cat == "coffee" ? d.cards[1].id : d.cards[0].id }
+        d.tx.append(Tx(kind: .out, amount: 10, merchant: "قطر الخيرية", date: h(30), src: "manual", cat: "charity", cardId: d.cards[0].id))
+        d.tx.sort { $0.date > $1.date }
+        d.budgets = ["delivery": 60, "food": 600, "coffee": 150]
+        d.prefs.guideSeen = true
+        d.prefs.dailyGive = 1
         return d
     }
 }

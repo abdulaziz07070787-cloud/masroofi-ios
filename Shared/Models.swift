@@ -26,13 +26,14 @@ struct Tx: Codable, Identifiable, Hashable {
     var date: Date
     var src: String          // manual | sms | paste | applepay | applepay+sms
     var cat: String
-    var card: String?
+    var card: String?        // اسم البطاقة من Apple Pay
+    var cardId: String? = nil // البطاقة المحفوظة اللي انصرفت منها
 
     init(id: String = UUID().uuidString, kind: Kind, sub: String = "purchase", amount: Double,
          currency: String = "QAR", merchant: String = "", date: Date = .now, src: String = "manual",
-         cat: String, card: String? = nil) {
+         cat: String, card: String? = nil, cardId: String? = nil) {
         self.id = id; self.kind = kind; self.sub = sub; self.amount = amount; self.currency = currency
-        self.merchant = merchant; self.date = date; self.src = src; self.cat = cat; self.card = card
+        self.merchant = merchant; self.date = date; self.src = src; self.cat = cat; self.card = card; self.cardId = cardId
     }
 
     init(from d: Decoder) throws {
@@ -47,6 +48,7 @@ struct Tx: Codable, Identifiable, Hashable {
         src = try c.decodeIfPresent(String.self, forKey: .src) ?? "manual"
         cat = try c.decodeIfPresent(String.self, forKey: .cat) ?? "other"
         card = try c.decodeIfPresent(String.self, forKey: .card)
+        cardId = try c.decodeIfPresent(String.self, forKey: .cardId)
     }
 
     var fromBank: Bool { src != "manual" }
@@ -68,6 +70,45 @@ struct SaveMove: Codable, Identifiable, Hashable {
     var date: Date = .now
 }
 
+enum CardKind: String, Codable, CaseIterable { case debit, credit }
+
+/// بطاقة أو حساب: «الجاري ***1» (خصم) أو «فيزا ***23» (ائتمان).
+struct Card: Codable, Identifiable, Hashable {
+    var id: String = UUID().uuidString
+    var name: String
+    var kind: CardKind = .debit
+    var last: String = ""          // آخر الأرقام مثل ما تجي في رسالة البنك
+    var limit: Double? = nil       // حد الائتمان
+    var dueDay: Int? = nil         // يوم السداد
+}
+
+/// تفضيلات التطبيق.
+struct Prefs: Codable, Equatable {
+    var guideSeen = false
+    var lockEnabled = false
+    var autoSave: Double = 0              // «ادفع لنفسك أول»: مبلغ يتحوّل للهدف أول كل شهر
+    var autoSaveGoalId: String? = nil
+    var lastAutoSavePeriod: String? = nil
+    var dailyGive: Double = 0             // الصدقة اليومية (٠ = طافي)
+    var weeklySummary = true
+    var lastBudgetAlerts: [String: Int] = [:]   // التصنيف → آخر نسبة نبهنا عليها (٨٠ أو ١٠٠) في الفترة
+    var budgetAlertPeriod: String? = nil
+
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        guideSeen = try c.decodeIfPresent(Bool.self, forKey: .guideSeen) ?? false
+        lockEnabled = try c.decodeIfPresent(Bool.self, forKey: .lockEnabled) ?? false
+        autoSave = try c.decodeIfPresent(Double.self, forKey: .autoSave) ?? 0
+        autoSaveGoalId = try c.decodeIfPresent(String.self, forKey: .autoSaveGoalId)
+        lastAutoSavePeriod = try c.decodeIfPresent(String.self, forKey: .lastAutoSavePeriod)
+        dailyGive = try c.decodeIfPresent(Double.self, forKey: .dailyGive) ?? 0
+        weeklySummary = try c.decodeIfPresent(Bool.self, forKey: .weeklySummary) ?? true
+        lastBudgetAlerts = try c.decodeIfPresent([String: Int].self, forKey: .lastBudgetAlerts) ?? [:]
+        budgetAlertPeriod = try c.decodeIfPresent(String.self, forKey: .budgetAlertPeriod)
+    }
+}
+
 struct Balance: Codable, Hashable {
     var amount: Double
     var date: Date
@@ -81,6 +122,9 @@ struct AppData: Codable {
     var learned: [String: String] = [:]
     var seen: [String] = []
     var lastBalance: Balance? = nil
+    var cards: [Card] = []
+    var budgets: [String: Double] = [:]   // التصنيف → ميزانية الشهر
+    var prefs = Prefs()
 
     init() {}
     init(from d: Decoder) throws {
@@ -92,6 +136,9 @@ struct AppData: Codable {
         learned = try c.decodeIfPresent([String: String].self, forKey: .learned) ?? [:]
         seen = try c.decodeIfPresent([String].self, forKey: .seen) ?? []
         lastBalance = try c.decodeIfPresent(Balance.self, forKey: .lastBalance)
+        cards = try c.decodeIfPresent([Card].self, forKey: .cards) ?? []
+        budgets = try c.decodeIfPresent([String: Double].self, forKey: .budgets) ?? [:]
+        prefs = try c.decodeIfPresent(Prefs.self, forKey: .prefs) ?? Prefs()
     }
 }
 

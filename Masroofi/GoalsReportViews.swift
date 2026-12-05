@@ -287,6 +287,8 @@ struct ReportView: View {
                         }
                     }
                 }
+                budgetsSection
+                recurringSection
                 if !s.foreign.isEmpty {
                     Text("فيه \(s.foreign.count) عملية بعملة ثانية ما انحسبت. افتحها وحط مبلغها بالريال.")
                         .font(Theme.body(12)).foregroundStyle(Theme.muted)
@@ -296,5 +298,63 @@ struct ReportView: View {
         }
         .background(Theme.bg)
         .navigationTitle("التقرير")
+        .sheet(isPresented: $showBudgets) { BudgetsSheet() }
+    }
+
+    @State private var showBudgets = false
+
+    private var budgetsSection: some View {
+        let rows = Logic.budgetStatus(store.data)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                SectionTitle(text: "الميزانيات")
+                Button(rows.isEmpty ? "حدّد ميزانية" : "تعديل") { showBudgets = true }
+                    .font(Theme.body(13, .semibold)).foregroundStyle(Theme.navy)
+            }
+            if rows.isEmpty {
+                Text("حط حد لكل تصنيف (مثلًا الطلبات ٥٠٠ ر.ق)، وأنبّهك قبل ما تخلص.").font(Theme.body(13)).foregroundStyle(Theme.muted)
+            }
+            ForEach(rows, id: \.cat) { r in
+                let pct = r.spent / r.budget
+                let k = Categories.byId(r.cat)
+                CardBox(padding: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Label(k.name, systemImage: k.symbol).font(Theme.body(14, .semibold)).foregroundStyle(Theme.ink)
+                            Spacer()
+                            Text("\(Fmt.ltr(Fmt.money(r.spent))) من \(Fmt.ltr(Fmt.money(r.budget)))")
+                                .font(Theme.body(12, .semibold)).foregroundStyle(pct >= 1 ? Theme.red : Theme.muted)
+                        }
+                        ProgressView(value: min(1, pct)).tint(pct >= 1 ? Theme.red : pct >= 0.8 ? Theme.gold : Theme.navy)
+                    }
+                }
+            }
+        }
+    }
+
+    private var recurringSection: some View {
+        let rows = Logic.recurring(store.data)
+        return Group {
+            if !rows.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionTitle(text: "فواتير واشتراكات تتكرر")
+                    CardBox(padding: 12) {
+                        VStack(spacing: 10) {
+                            ForEach(rows) { r in
+                                HStack {
+                                    CategoryIcon(cat: Categories.byId(r.cat), size: 32)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(r.name).font(Theme.body(14, .semibold))
+                                        Text("الجاية تقريبًا \(Fmt.shortDate(r.next))").font(Theme.body(12)).foregroundStyle(Theme.muted)
+                                    }
+                                    Spacer()
+                                    Text("\(Fmt.ltr(Fmt.money(r.amount))) ر.ق").font(Theme.body(13, .bold))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

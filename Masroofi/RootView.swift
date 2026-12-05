@@ -27,6 +27,12 @@ struct RootView: View {
         }
         .background(Theme.bg)
         .sheet(isPresented: $store.showAdd) { AddTxSheet() }
+        .sheet(isPresented: $store.showGuide) { AutomationGuideView() }
+        .task {
+            let a = ProcessInfo.processInfo.arguments
+            if a.contains("-guide") { store.showGuide = true }
+            if a.contains("-credit") { store.selectedCard = store.data.cards.first { $0.kind == .credit }?.id }
+        }
         .overlay(alignment: .top) {
             if let t = store.toast {
                 ToastView(toast: t)

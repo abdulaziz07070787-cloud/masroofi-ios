@@ -6,6 +6,7 @@ import AppIntents
 @main
 struct MasroofiApp: App {
     @State private var store: Store
+    @State private var locked = true
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -24,7 +25,11 @@ struct MasroofiApp: App {
                 .environment(\.locale, Fmt.locale)
                 .tint(Theme.navy)
                 .onOpenURL { url in handle(url) }
-                .onChange(of: phase) { _, p in if p == .active { store.reload() } }
+                .overlay { if store.data.prefs.lockEnabled && locked { LockView { unlock() } } }
+                .onChange(of: phase) { _, p in
+                    if p == .background { locked = true }
+                    if p == .active { store.reload(); if store.data.prefs.lockEnabled && locked { unlock() } }
+                }
                 .task {
                     // في صور المعاينة ما نطلب الإذن عشان النافذة ما تغطي الشاشة
                     let args = ProcessInfo.processInfo.arguments
@@ -32,6 +37,11 @@ struct MasroofiApp: App {
                     _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge])
                 }
         }
+    }
+
+    private func unlock() {
+        guard store.data.prefs.lockEnabled else { locked = false; return }
+        BioLock.authenticate { ok in if ok { locked = false } }
     }
 
     /// masroofi://add  ·  masroofi://sms?text=...

@@ -37,6 +37,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: نستخدم Face ID عشان نقفل مصروفي عن غيرك.
         NSUserActivityTypes: []
         CFBundleURLTypes:
           - CFBundleURLName: masroofi

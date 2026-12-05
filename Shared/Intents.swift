@@ -15,6 +15,23 @@ enum Notifier {
         UNUserNotificationCenter.current().add(req)
     }
 
+    /// ملخص أسبوعي (الجمعة ٨ المسا) وتذكير الصدقة اليومية (٨ المسا). ينعاد ترتيبهم كل ما تتغيّر البيانات.
+    static func reschedule(_ d: AppData) {
+        let c = UNUserNotificationCenter.current()
+        c.removePendingNotificationRequests(withIdentifiers: ["weekly", "give"])
+        if d.prefs.weeklySummary, let text = Logic.weeklyText(d) {
+            let n = UNMutableNotificationContent(); n.title = "ملخص أسبوعك"; n.body = text
+            var when = DateComponents(); when.weekday = 6; when.hour = 20
+            c.add(UNNotificationRequest(identifier: "weekly", content: n, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+        }
+        if d.prefs.dailyGive > 0 {
+            let n = UNMutableNotificationContent(); n.title = "صدقة اليوم"
+            n.body = "\(Fmt.money(d.prefs.dailyGive)) ريال اليوم صدقة؟ «ما نقص مال من صدقة»."
+            var when = DateComponents(); when.hour = 20
+            c.add(UNNotificationRequest(identifier: "give", content: n, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: true)))
+        }
+    }
+
     static func describe(_ r: Ledger.Result) -> (title: String, body: String, ok: Bool) {
         switch r {
         case .added(let t), .merged(let t):
@@ -44,7 +61,13 @@ struct LogBankMessageIntent: AppIntent {
     init(message: String) { self.message = message }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let r = DataFile.mutate { Ledger.addSMS(message, src: "sms", into: &$0) }
+        var alert: String?
+        let r = DataFile.mutate { data -> Ledger.Result in
+            let res = Ledger.addSMS(message, src: "sms", into: &data)
+            if case .added(let t) = res, t.kind == .out { alert = Ledger.budgetAlert(for: t.cat, in: &data) }
+            return res
+        }
+        if let alert { Notifier.post("تنبيه الميزانية", alert) }
         let d = Notifier.describe(r)
         // رمز التحقق والرسائل اللي مو صرف ما نزعجه فيها بإشعار
         if case .failed(let reason) = r, reason == "otp" || reason == "unknown" {
@@ -68,7 +91,13 @@ struct LogApplePayIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let r = DataFile.mutate { Ledger.addApplePay(amountText: amount, merchant: merchant, card: card, into: &$0) }
+        var alert: String?
+        let r = DataFile.mutate { data -> Ledger.Result in
+            let res = Ledger.addApplePay(amountText: amount, merchant: merchant, card: card, into: &data)
+            if case .added(let t) = res { alert = Ledger.budgetAlert(for: t.cat, in: &data) }
+            return res
+        }
+        if let alert { Notifier.post("تنبيه الميزانية", alert) }
         let d = Notifier.describe(r)
         if d.ok { Notifier.post(d.title, d.body) }
         return .result(value: d.title, dialog: "\(d.title)")

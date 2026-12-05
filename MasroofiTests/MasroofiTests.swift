@@ -38,6 +38,39 @@ final class ParserTests: XCTestCase {
         guard case .duplicate = Ledger.addSMS(sms, into: &d, now: now) else { return XCTFail("expected duplicate") }
     }
 
+    func testCardMatchingAndCardPay() {
+        var d = AppData(); d.settings = Settings(income: 16000, payday: 26)
+        d.cards = [Card(name: "الجاري", kind: .debit, last: "0"), Card(name: "فيزا", kind: .credit, last: "23", limit: 10000)]
+        let sms = "تم خصم QAR 75.00 من بطاقة الائتمان ***23 لدى SAMPLE CAFE
+27/11/26 17:00"
+        guard case .added(let t) = Ledger.addSMS(sms, into: &d, now: now) else { return XCTFail() }
+        XCTAssertEqual(t.cardId, d.cards[1].id)
+        let debit = "تم خصم QAR 30.50
+من بطاقة ***0 لدى SAMPLE SUPERMARKET DOHA من الحساب الجاري 000000***00
+27/11/26 16:00"
+        guard case .added(let t2) = Ledger.addSMS(debit, into: &d, now: now) else { return XCTFail() }
+        XCTAssertEqual(t2.cardId, d.cards[0].id)
+        XCTAssertEqual(Logic.summary(d, now: now, cardId: d.cards[1].id).spent, 75)
+    }
+
+    func testBudgetAlertOnce() {
+        var d = AppData(); d.settings = Settings(income: 16000, payday: 26); d.budgets = ["food": 100]
+        let n = now
+        Ledger.insert(Tx(kind: .out, amount: 85, date: n, cat: "food"), into: &d)
+        XCTAssertNotNil(Ledger.budgetAlert(for: "food", in: &d, now: n))
+        XCTAssertNil(Ledger.budgetAlert(for: "food", in: &d, now: n))
+        Ledger.insert(Tx(kind: .out, amount: 20, date: n, cat: "food"), into: &d)
+        XCTAssertNotNil(Ledger.budgetAlert(for: "food", in: &d, now: n))
+    }
+
+    func testAutoSaveOncePerPeriod() {
+        var d = AppData(); d.settings = Settings(income: 16000, payday: 26)
+        d.goals = [Goal(name: "آيفون", target: 4000)]; d.prefs.autoSave = 500; d.prefs.autoSaveGoalId = d.goals[0].id
+        XCTAssertNotNil(Ledger.applyAutoSave(&d, now: now))
+        XCTAssertNil(Ledger.applyAutoSave(&d, now: now))
+        XCTAssertEqual(d.goals[0].saved, 500)
+    }
+
     func testArabicAmount() {
         XCTAssertEqual(Ledger.parseAmount("٣٠٫٥٠ ر.ق"), 30.5)
         XCTAssertEqual(Ledger.parseAmount("QAR 1,250.00"), 1250)

@@ -19,6 +19,8 @@ enum Categories {
         .init(id: "health",    name: "صحة",        symbol: "cross.case.fill",       color: Theme.dyn(0xBE185D, 0xF48FB8)),
         .init(id: "fun",       name: "ترفيه",      symbol: "gamecontroller.fill",   color: Theme.dyn(0x6D5D3F, 0xC8B78F)),
         .init(id: "cash",      name: "سحب كاش",    symbol: "banknote.fill",         color: Theme.dyn(0x3F7A3A, 0x8BD17F)),
+        .init(id: "charity",   name: "صدقة",       symbol: "heart.fill",            color: Theme.dyn(0x0F7A55, 0x4FD1A1)),
+        .init(id: "cardpay",   name: "سداد بطاقة", symbol: "creditcard.fill",       color: Theme.dyn(0x475569, 0x94A3B8)),
         .init(id: "other",     name: "غيرها",      symbol: "shippingbox.fill",      color: Theme.dyn(0x64748B, 0x94A3B8)),
     ]
     static let income: [Category] = [

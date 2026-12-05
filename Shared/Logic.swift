@@ -57,11 +57,14 @@ enum Logic {
         period(payday: payday, now: p.start.addingTimeInterval(-86_400))
     }
 
-    static func summary(_ data: AppData, now: Date = .now) -> Summary {
+    /// سداد بطاقة الائتمان مو صرف جديد (الصرف انحسب يوم الشراء)
+    static func counts(_ t: Tx) -> Bool { t.currency == "QAR" && t.cat != "cardpay" }
+
+    static func summary(_ data: AppData, now: Date = .now, cardId: String? = nil) -> Summary {
         let p = period(payday: data.settings.payday, now: now)
         let inP: (Date) -> Bool = { $0 >= p.start && $0 < p.end }
-        let txs = data.tx.filter { inP($0.date) }.sorted { $0.date > $1.date }
-        let qar = txs.filter { $0.currency == "QAR" }
+        let txs = data.tx.filter { inP($0.date) && (cardId == nil || $0.cardId == cardId) }.sorted { $0.date > $1.date }
+        let qar = txs.filter { counts($0) }
         let spent = qar.filter { $0.kind == .out }.reduce(0) { $0 + $1.amount }
         // الراتب نفسه داخل «الدخل»، فما ننحسبه مرتين
         let extraIn = qar.filter { $0.kind == .in && $0.cat != "salary" }.reduce(0) { $0 + $1.amount }
@@ -78,7 +81,7 @@ enum Logic {
 
     static func byCategory(_ txs: [Tx]) -> [(id: String, total: Double)] {
         var m: [String: Double] = [:]
-        for t in txs where t.kind == .out && t.currency == "QAR" { m[t.cat, default: 0] += t.amount }
+        for t in txs where t.kind == .out && counts(t) { m[t.cat, default: 0] += t.amount }
         return m.map { ($0.key, $0.value) }.sorted { $0.total > $1.total }
     }
 
@@ -101,6 +104,7 @@ enum Logic {
     // MARK: التصنيف
 
     private static let keywords: [(String, String)] = [
+        ("charity", "qatar charity|qcharity|charity|zakat|sadaqa|قطر الخيرية|الخيرية|زكاة|صدقة|تبرع"),
         ("coffee", "starbucks|costa|tim hortons|caribou|% arabica|arabica|karak|coffee|cafe|café|كرك|قهوة|كافيه"),
         ("delivery", "talabat|snoonu|rafeeq|deliveroo|keeta|careem\\s?food|طلبات|سنونو|رفيق"),
         ("fuel", "woqod|petrol|fuel|gas station|وقود|محطة"),
@@ -135,6 +139,88 @@ enum Logic {
         let p = period(payday: s.payday, now: date)
         let near = abs(date.timeIntervalSince(p.start)) <= 3 * 86_400 || abs(p.end.timeIntervalSince(date)) <= 3 * 86_400
         return near && amount >= s.income * 0.8 && amount <= s.income * 1.2
+    }
+}
+
+// MARK: الميزانيات، السلسلة، المتكرر، البطاقات
+
+extension Logic {
+    static func periodKey(_ p: Period) -> String { String(Int(p.start.timeIntervalSince1970)) }
+
+    /// كم صرفت من كل تصنيف هالفترة مقابل ميزانيته.
+    static func budgetStatus(_ data: AppData, now: Date = .now) -> [(cat: String, spent: Double, budget: Double)] {
+        let byCat = Dictionary(uniqueKeysWithValues: byCategory(summary(data, now: now).txs).map { ($0.id, $0.total) })
+        return data.budgets.filter { $0.value > 0 }.map { ($0.key, byCat[$0.key] ?? 0, $0.value) }
+            .sorted { $0.spent / $0.budget > $1.spent / $1.budget }
+    }
+
+    /// أيام متتالية بدون صرف «اختياري» (الفواتير والصدقة والسداد ما تنحسب).
+    static func noSpendStreak(_ data: AppData, now: Date = .now) -> Int {
+        let fixed: Set<String> = ["bills", "cardpay", "charity"]
+        let days = Set(data.tx.filter { $0.kind == .out && !fixed.contains($0.cat) }.map { cal.startOfDay(for: $0.date) })
+        var d = cal.startOfDay(for: now)
+        if days.contains(d) { return 0 }
+        var n = 0
+        while !days.contains(d) && n < 365 {
+            guard let prev = cal.date(byAdding: .day, value: -1, to: d) else { break }
+            n += 1; d = prev
+            if data.tx.isEmpty || d < cal.startOfDay(for: data.tx.map(\.date).min() ?? now) { break }
+        }
+        return n
+    }
+
+    struct Recurring: Identifiable { var id: String; var name: String; var amount: Double; var next: Date; var cat: String }
+
+    /// اشتراكات وفواتير تتكرر كل شهر بمبلغ قريب.
+    static func recurring(_ data: AppData, now: Date = .now) -> [Recurring] {
+        var out: [Recurring] = []
+        let groups = Dictionary(grouping: data.tx.filter { $0.kind == .out && !$0.merchant.isEmpty && counts($0) && $0.cat != "cash" }) { normMerchant($0.merchant) }
+        for (key, list) in groups where list.count >= 2 {
+            let sorted = list.sorted { $0.date < $1.date }
+            let months = Set(sorted.map { cal.dateComponents([.year, .month], from: $0.date) })
+            guard months.count >= 2, months.count == sorted.count || months.count >= 3 else { continue }
+            let amounts = sorted.map(\.amount), avg = amounts.reduce(0, +) / Double(amounts.count)
+            guard amounts.allSatisfy({ abs($0 - avg) <= avg * 0.2 }) else { continue }
+            let last = sorted.last!
+            let next = cal.date(byAdding: .month, value: 1, to: last.date) ?? last.date
+            out.append(Recurring(id: key, name: last.merchant, amount: avg, next: next, cat: last.cat))
+        }
+        return out.sorted { $0.next < $1.next }
+    }
+
+    /// كم صرف على بطاقة ائتمان من آخر سداد (تقريبي: هالفترة).
+    static func creditUsed(_ data: AppData, card: Card, now: Date = .now) -> Double {
+        summary(data, now: now, cardId: card.id).spent
+    }
+
+    /// يطابق آخر أرقام الرسالة مع البطاقات المحفوظة.
+    static func matchCard(_ r: ParsedSMS, cards: [Card]) -> Card? {
+        func match(_ hint: String?) -> Card? {
+            guard let h = hint, !h.isEmpty else { return nil }
+            return cards.first { !$0.last.isEmpty && ($0.last.hasSuffix(h) || h.hasSuffix($0.last)) }
+        }
+        if r.isCredit, let c = match(r.cardHint).flatMap({ $0.kind == .credit ? $0 : nil }) { return c }
+        if let c = match(r.cardHint) ?? match(r.accountHint) { return c }
+        let credits = cards.filter { $0.kind == .credit }
+        if r.isCredit && credits.count == 1 { return credits[0] }
+        return nil
+    }
+
+    /// نص الملخص الأسبوعي.
+    static func weeklyText(_ data: AppData, now: Date = .now) -> String? {
+        let weekAgo = now.addingTimeInterval(-7 * 86_400), twoAgo = now.addingTimeInterval(-14 * 86_400)
+        let spend: (Date, Date) -> [Tx] = { a, b in data.tx.filter { $0.kind == .out && counts($0) && $0.date >= a && $0.date < b } }
+        let this = spend(weekAgo, now), prev = spend(twoAgo, weekAgo)
+        guard !this.isEmpty else { return nil }
+        let total = this.reduce(0) { $0 + $1.amount }
+        var text = "صرفت هالأسبوع \(Fmt.money(total)) ر.ق"
+        if let top = byCategory(this).first { text += "، أكثره على \(Categories.byId(top.id).name)" }
+        let prevTotal = prev.reduce(0) { $0 + $1.amount }
+        if prevTotal > 0 {
+            let d = Int(((total - prevTotal) / prevTotal * 100).rounded())
+            text += d > 0 ? " (أكثر من الأسبوع اللي قبل بـ \(d)٪)" : d < 0 ? " (أقل من الأسبوع اللي قبل بـ \(-d)٪ 👏)" : ""
+        }
+        return text + "."
     }
 }
 
@@ -187,10 +273,40 @@ enum Ledger {
             if d.tx[i].merchant.isEmpty { d.tx[i].merchant = r.merchant }
             return .merged(d.tx[i])
         }
-        let t = make(kind: r.kind, sub: r.sub, amount: r.amount, currency: r.currency, merchant: r.merchant,
-                     date: r.date, src: src, data: d)
+        var t = make(kind: r.kind, sub: r.sub, amount: r.amount, currency: r.currency, merchant: r.merchant,
+                     date: r.date, src: src, cat: r.sub == "cardpay" ? "cardpay" : nil, data: d)
+        t.cardId = Logic.matchCard(r, cards: d.cards)?.id
         insert(t, into: &d)
         return .added(t)
+    }
+
+    /// تنبيه الميزانية: يرجّع نص لو التصنيف عدّى ٨٠٪ أو ١٠٠٪ لأول مرة في الفترة.
+    static func budgetAlert(for cat: String, in d: inout AppData, now: Date = .now) -> String? {
+        guard let budget = d.budgets[cat], budget > 0 else { return nil }
+        let p = Logic.period(payday: d.settings.payday, now: now), key = Logic.periodKey(p)
+        if d.prefs.budgetAlertPeriod != key { d.prefs.budgetAlertPeriod = key; d.prefs.lastBudgetAlerts = [:] }
+        let spent = Logic.byCategory(Logic.summary(d, now: now).txs).first { $0.id == cat }?.total ?? 0
+        let pct = spent / budget * 100
+        let level = pct >= 100 ? 100 : pct >= 80 ? 80 : 0
+        guard level > (d.prefs.lastBudgetAlerts[cat] ?? 0) else { return nil }
+        d.prefs.lastBudgetAlerts[cat] = level
+        let name = Categories.byId(cat).name
+        return level == 100 ? "خلصت ميزانية \(name) لهالشهر (\(Fmt.money(spent)) من \(Fmt.money(budget)) ر.ق)."
+                            : "وصلت ٨٠٪ من ميزانية \(name): باقي \(Fmt.money(budget - spent)) ر.ق."
+    }
+
+    /// «ادفع لنفسك أول»: أول ما تبدأ فترة راتب جديدة، يحوّل المبلغ للهدف مرة وحدة.
+    @discardableResult
+    static func applyAutoSave(_ d: inout AppData, now: Date = .now) -> String? {
+        let amt = d.prefs.autoSave
+        guard amt > 0, let gid = d.prefs.autoSaveGoalId, let gi = d.goals.firstIndex(where: { $0.id == gid }),
+              d.settings.income > 0 else { return nil }
+        let p = Logic.period(payday: d.settings.payday, now: now), key = Logic.periodKey(p)
+        guard d.prefs.lastAutoSavePeriod != key else { return nil }
+        d.prefs.lastAutoSavePeriod = key
+        d.goals[gi].saved += amt
+        d.saves.append(SaveMove(goalId: gid, amount: amt, date: max(p.start, now.addingTimeInterval(-1))))
+        return "ادفع لنفسك أول: حطينا \(Fmt.money(amt)) ر.ق في «\(d.goals[gi].name)»"
     }
 
     /// من أتمتة «المعاملة» حق Apple Pay: المبلغ يجي كنص مثل «QAR 30.50» أو «٣٠٫٥٠ ر.ق».

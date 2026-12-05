@@ -9,6 +9,13 @@ struct SettingsView: View {
     @State private var importing = false
     @State private var confirmWipe = false
     @State private var exportURL: URL?
+    @State private var editCard: Card?
+    @State private var newCard = false
+    @State private var autoSave = ""
+    @State private var autoGoal: String? = nil
+    @State private var dailyGive: Double = 0
+    @State private var lock = false
+    @State private var weekly = true
 
     var body: some View {
         NavigationStack {
@@ -22,13 +29,49 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Label("سوّ أتمتة «رسالة» تحتوي على QAR، وأضف إجراء «سجّل رسالة البنك» من مصروفي، واختر «إدخال الاختصار» للرسالة.",
-                          systemImage: "text.bubble")
-                    Label("للدفع بـ Apple Pay: أتمتة «المعاملة»، وإجراء «سجّل عملية Apple Pay» مع المبلغ والتاجر والبطاقة.",
-                          systemImage: "wallet.pass")
+                    ForEach(store.data.cards) { c in
+                        Button { editCard = c } label: {
+                            HStack {
+                                Label(c.name, systemImage: c.kind == .credit ? "creditcard.fill" : "building.columns.fill")
+                                Spacer()
+                                Text(c.last.isEmpty ? "" : Fmt.ltr("***\(c.last)")).foregroundStyle(Theme.muted)
+                            }
+                        }
+                    }
+                    Button { newCard = true } label: { Label("أضف بطاقة أو حساب", systemImage: "plus.circle") }
+                } header: { Text("البطاقات والحسابات") } footer: {
+                    Text("التطبيق يعرف من آخر أرقام البطاقة في رسالة البنك منها انصرفت. صرف الفيزا ينحسب يوم الشراء، وسداد البطاقة ما ينحسب مرة ثانية.")
+                }
+
+                Section {
+                    HStack {
+                        Text("المبلغ كل شهر")
+                        TextField("0", text: $autoSave).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    }
+                    Picker("في هدف", selection: $autoGoal) {
+                        Text("اختر هدف").tag(String?.none)
+                        ForEach(store.data.goals) { g in Text(g.name).tag(Optional(g.id)) }
+                    }
+                } header: { Text("ادفع لنفسك أول") } footer: {
+                    Text("أول ما تبدأ فترة الراتب، التطبيق يحط هالمبلغ في الهدف قبل ما تصرف منه.")
+                }
+
+                Section("الصدقة اليومية") {
+                    Picker("تذكير يومي", selection: $dailyGive) {
+                        Text("طافي").tag(0.0)
+                        ForEach([1.0, 5, 10], id: \.self) { v in Text("\(Fmt.money(v)) ريال").tag(v) }
+                    }
+                }
+
+                Section("الأمان والإشعارات") {
+                    Toggle(isOn: $lock) { Label("قفل بـ Face ID", systemImage: "faceid") }
+                    Toggle(isOn: $weekly) { Label("ملخص أسبوعي (الجمعة)", systemImage: "calendar") }
+                }
+
+                Section {
+                    Button { dismiss(); store.showGuide = true } label: { Label("شرح التسجيل التلقائي", systemImage: "bolt.fill") }
                     Label("تقدر تسأل سيري: «كم باقي لي في مصروفي».", systemImage: "waveform")
                 } header: { Text("التسجيل التلقائي") }
-                .font(Theme.body(13))
 
                 Section("نسخة احتياطية") {
                     Button { importing = true } label: { Label("ضيف من نسخة (من تطبيق الويب أو نسخة قديمة)", systemImage: "square.and.arrow.down") }
@@ -49,6 +92,11 @@ struct SettingsView: View {
                         store.update { d in
                             if let v = income.asAmount, v > 0 { d.settings.income = v }
                             d.settings.payday = payday
+                            d.prefs.autoSave = autoSave.asAmount ?? 0
+                            d.prefs.autoSaveGoalId = autoGoal
+                            d.prefs.dailyGive = dailyGive
+                            d.prefs.lockEnabled = lock
+                            d.prefs.weeklySummary = weekly
                         }
                         dismiss()
                     }
@@ -59,6 +107,9 @@ struct SettingsView: View {
                 income = Fmt.money(store.data.settings.income).replacingOccurrences(of: ",", with: "")
                 payday = store.data.settings.payday
                 exportURL = writeBackup()
+                let p = store.data.prefs
+                autoSave = p.autoSave > 0 ? Fmt.money(p.autoSave).replacingOccurrences(of: ",", with: "") : ""
+                autoGoal = p.autoSaveGoalId; dailyGive = p.dailyGive; lock = p.lockEnabled; weekly = p.weeklySummary
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
                 guard case .success(let url) = result else { return }
@@ -72,6 +123,8 @@ struct SettingsView: View {
                 store.show("انضاف \(store.data.tx.count - before) عملية من النسخة")
                 dismiss()
             }
+            .sheet(item: $editCard) { CardSheet(card: $0) }
+            .sheet(isPresented: $newCard) { CardSheet(card: nil) }
             .confirmationDialog("تمسح كل الصرف والأهداف والإعدادات؟ ما تقدر ترجعها إلا من نسخة احتياطية.",
                                 isPresented: $confirmWipe, titleVisibility: .visible) {
                 Button("امسح", role: .destructive) { store.update { $0 = AppData() }; dismiss() }
