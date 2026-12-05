@@ -50,6 +50,20 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(Logic.summary(d, now: now, cardId: d.cards[1].id).spent, 75)
     }
 
+    func testVisaKeepsBankBalance() {
+        var d = AppData(); d.settings = Settings(income: 16000, payday: 26)
+        d.cards = [Card(name: "فيزا", kind: .credit, last: "1234", limit: 5000)]
+        d.lastBalance = Balance(amount: 12000, date: now)
+        let visa = "خصم QAR 69.99\nمن البطاقة الائتمانية **1234\nلدى APPLE.COM/BILL ITUNES.COM\nالرصيد: QAR 4,000.00\nللإستفسار 40000000\n27/11/26 10:25"
+        guard case .added(let t) = Ledger.addSMS(visa, into: &d, now: now) else { return XCTFail() }
+        XCTAssertEqual(t.merchant, "APPLE.COM/BILL ITUNES.COM")
+        XCTAssertEqual(t.cat, "fun")
+        XCTAssertEqual(t.cardId, d.cards[0].id)
+        XCTAssertEqual(d.lastBalance?.amount, 12000)
+        XCTAssertEqual(d.cards[0].available, 4000)
+        XCTAssertEqual(Logic.creditOutstanding(d.cards[0]), 1000)
+    }
+
     func testBudgetAlertOnce() {
         var d = AppData(); d.settings = Settings(income: 16000, payday: 26); d.budgets = ["food": 100]
         let n = now

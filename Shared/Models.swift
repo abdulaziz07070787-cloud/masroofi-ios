@@ -80,6 +80,8 @@ struct Card: Codable, Identifiable, Hashable {
     var last: String = ""          // آخر الأرقام مثل ما تجي في رسالة البنك
     var limit: Double? = nil       // حد الائتمان
     var dueDay: Int? = nil         // يوم السداد
+    var available: Double? = nil   // المتاح من الحد حسب آخر رسالة
+    var availableDate: Date? = nil
 }
 
 /// تفضيلات التطبيق.

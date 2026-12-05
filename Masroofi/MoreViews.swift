@@ -129,9 +129,11 @@ struct CreditCardHero: View {
                 Text("ر.ق").font(Theme.body(16, .semibold)).opacity(0.85)
             }
             if limit > 0 {
-                ProgressView(value: min(1, used / limit)).tint(Theme.onNavy).scaleEffect(x: 1, y: 1.6)
+                let owed = Logic.creditOutstanding(card) ?? used
+                let avail = card.available ?? max(0, limit - used)
+                ProgressView(value: min(1, owed / limit)).tint(Theme.onNavy).scaleEffect(x: 1, y: 1.6)
                 HStack {
-                    Text("باقي من الحد \(Fmt.ltr(Fmt.money(max(0, limit - used))))")
+                    Text("المتاح \(Fmt.ltr(Fmt.money(avail))) من \(Fmt.ltr(Fmt.money(limit)))")
                     Spacer()
                     if let due = card.dueDay { Text("السداد يوم \(Fmt.ltr(String(due)))") }
                 }

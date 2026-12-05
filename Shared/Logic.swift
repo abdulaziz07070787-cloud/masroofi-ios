@@ -193,6 +193,12 @@ extension Logic {
         summary(data, now: now, cardId: card.id).spent
     }
 
+    /// المستحق على البطاقة: من آخر رسالة (الحد − المتاح) إذا موجود.
+    static func creditOutstanding(_ card: Card) -> Double? {
+        guard let l = card.limit, let a = card.available else { return nil }
+        return max(0, l - a)
+    }
+
     /// يطابق آخر أرقام الرسالة مع البطاقات المحفوظة.
     static func matchCard(_ r: ParsedSMS, cards: [Card]) -> Card? {
         func match(_ hint: String?) -> Card? {
@@ -263,7 +269,15 @@ enum Ledger {
         if d.seen.contains(h) { return .duplicate }
         let r = BankParser.parse(text, now: now)
         guard r.ok else { return .failed(r.reason) }
-        if let b = r.balance { d.lastBalance = Balance(amount: b, date: r.date) }
+        let card = Logic.matchCard(r, cards: d.cards)
+        if let b = r.balance {
+            // رصيد رسالة الفيزا = المتاح من الحد، مو رصيد الحساب
+            if r.isCredit || card?.kind == .credit {
+                if let c = card, let i = d.cards.firstIndex(where: { $0.id == c.id }) { d.cards[i].available = b; d.cards[i].availableDate = r.date }
+            } else {
+                d.lastBalance = Balance(amount: b, date: r.date)
+            }
+        }
         remember(h, &d)
         // نفس العملية انسجّلت من Apple Pay قبل شوي؟ نكمّلها بدل ما نكررها
         if r.kind == .out, let i = d.tx.firstIndex(where: {
@@ -275,7 +289,7 @@ enum Ledger {
         }
         var t = make(kind: r.kind, sub: r.sub, amount: r.amount, currency: r.currency, merchant: r.merchant,
                      date: r.date, src: src, cat: r.sub == "cardpay" ? "cardpay" : nil, data: d)
-        t.cardId = Logic.matchCard(r, cards: d.cards)?.id
+        t.cardId = card?.id
         insert(t, into: &d)
         return .added(t)
     }
