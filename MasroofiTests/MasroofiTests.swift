@@ -41,13 +41,10 @@ final class ParserTests: XCTestCase {
     func testCardMatchingAndCardPay() {
         var d = AppData(); d.settings = Settings(income: 16000, payday: 26)
         d.cards = [Card(name: "الجاري", kind: .debit, last: "0"), Card(name: "فيزا", kind: .credit, last: "23", limit: 10000)]
-        let sms = "تم خصم QAR 75.00 من بطاقة الائتمان ***23 لدى SAMPLE CAFE
-27/11/26 17:00"
+        let sms = "تم خصم QAR 75.00 من بطاقة الائتمان ***23 لدى SAMPLE CAFE\n27/11/26 17:00"
         guard case .added(let t) = Ledger.addSMS(sms, into: &d, now: now) else { return XCTFail() }
         XCTAssertEqual(t.cardId, d.cards[1].id)
-        let debit = "تم خصم QAR 30.50
-من بطاقة ***0 لدى SAMPLE SUPERMARKET DOHA من الحساب الجاري 000000***00
-27/11/26 16:00"
+        let debit = "تم خصم QAR 30.50\nمن بطاقة ***0 لدى SAMPLE SUPERMARKET DOHA من الحساب الجاري 000000***00\n27/11/26 16:00"
         guard case .added(let t2) = Ledger.addSMS(debit, into: &d, now: now) else { return XCTFail() }
         XCTAssertEqual(t2.cardId, d.cards[0].id)
         XCTAssertEqual(Logic.summary(d, now: now, cardId: d.cards[1].id).spent, 75)
