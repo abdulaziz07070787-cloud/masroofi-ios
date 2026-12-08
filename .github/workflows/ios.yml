@@ -91,3 +91,18 @@ jobs:
         with:
           name: screenshots
           path: shots/
+
+      # ملف IPA غير موقّع: يتثبّت بـ Sideloadly أو AltStore بحساب أبل (يوقّعه البرنامج نفسه)
+      - name: Unsigned IPA
+        run: |
+          set -o pipefail
+          xcodebuild build -project Masroofi.xcodeproj -scheme Masroofi -configuration Release             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-device             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tail -15
+          APP=$(find build-device/Build/Products/Release-iphoneos -maxdepth 1 -name "Masroofi.app" | head -1)
+          mkdir -p ipa/Payload && cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry ../Masroofi-unsigned.ipa Payload)
+          ls -la Masroofi-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: Masroofi-unsigned.ipa
